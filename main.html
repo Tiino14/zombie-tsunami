@@ -1,0 +1,1909 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Zombie Tsunami</title>
+    <script src="https://cdn.jsdelivr.net/npm/@farcade/game-sdk@0.3.0/dist/index.min.js"></script>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: "Courier New", monospace;
+            background: linear-gradient(135deg, #1a1a2e, #16213e);
+            overflow: hidden;
+            user-select: none;
+        }
+
+        .game-container {
+            position: relative;
+            width: 100vw;
+            height: 100vh;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+        }
+
+        #gameCanvas {
+            background: linear-gradient(to bottom, #87ceeb 0%, #98d8e8 50%, #90ee90 100%);
+            border: 3px solid #333;
+            border-radius: 10px;
+            box-shadow: 0 0 30px rgba(0, 0, 0, 0.5);
+            image-rendering: pixelated;
+            image-rendering: -moz-crisp-edges;
+            image-rendering: crisp-edges;
+        }
+
+        .ui-overlay {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            pointer-events: none;
+            z-index: 10;
+        }
+
+        .game-info {
+            position: absolute;
+            top: 20px;
+            left: 20px;
+            color: white;
+            font-size: 18px;
+            font-weight: bold;
+            text-shadow: 2px 2px 4px rgba(0, 0, 0, 0.8);
+            pointer-events: none;
+        }
+
+        .game-info>div {
+            margin-bottom: 8px;
+            background: rgba(0, 0, 0, 0.6);
+            padding: 5px 10px;
+            border-radius: 5px;
+            border: 2px solid #ff4444;
+        }
+
+        .score {
+            color: #ffd700;
+        }
+
+        .distance {
+            color: #00ff00;
+        }
+
+        .horde-size {
+            color: #ff6666;
+        }
+
+        .humans-bitten {
+            color: #ff9900;
+        }
+
+        .start-screen,
+        .game-over-screen {
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            background: linear-gradient(135deg, #2d1b69, #11998e);
+            color: white;
+            padding: 40px;
+            border-radius: 15px;
+            text-align: center;
+            border: 3px solid #ff4444;
+            box-shadow: 0 0 50px rgba(255, 68, 68, 0.5);
+            pointer-events: all;
+        }
+
+        .start-screen h1 {
+            font-size: 36px;
+            margin-bottom: 20px;
+            text-shadow: 3px 3px 6px rgba(0, 0, 0, 0.8);
+            color: #ff4444;
+        }
+
+        .game-over-screen h2 {
+            font-size: 32px;
+            margin-bottom: 20px;
+            color: #ff4444;
+            text-shadow: 2px 2px 4px rgba(0, 0, 0, 0.8);
+        }
+
+        .start-screen p,
+        .game-over-screen p {
+            font-size: 18px;
+            margin-bottom: 15px;
+            color: #ffffff;
+            text-shadow: 1px 1px 2px rgba(0, 0, 0, 0.8);
+        }
+
+        button {
+            background: linear-gradient(135deg, #ff4444, #cc3333);
+            color: white;
+            border: none;
+            padding: 15px 30px;
+            font-size: 20px;
+            font-weight: bold;
+            border-radius: 8px;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            box-shadow: 0 4px 15px rgba(255, 68, 68, 0.4);
+            font-family: "Courier New", monospace;
+            touch-action: manipulation;
+        }
+
+        button:hover {
+            background: linear-gradient(135deg, #ff6666, #ff4444);
+            transform: translateY(-2px);
+            box-shadow: 0 6px 20px rgba(255, 68, 68, 0.6);
+        }
+
+        button:active {
+            transform: translateY(0);
+            box-shadow: 0 2px 10px rgba(255, 68, 68, 0.4);
+        }
+
+        .hidden {
+            display: none !important;
+        }
+
+        .top-controls {
+            position: fixed;
+            top: 12px;
+            right: 12px;
+            display: flex;
+            gap: 8px;
+            z-index: 2000;
+            pointer-events: auto;
+        }
+
+        .icon-btn {
+            width: 44px;
+            height: 44px;
+            background: rgba(0, 0, 0, 0.55);
+            border: 1px solid rgba(255, 255, 255, 0.3);
+            border-radius: 50%;
+            color: #fff;
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            touch-action: manipulation;
+            padding: 0;
+            font-family: inherit;
+        }
+
+        .icon-btn:hover {
+            background: rgba(0, 0, 0, 0.8);
+        }
+
+        .icon-btn:focus-visible {
+            outline: 3px solid #ffd700;
+            outline-offset: 2px;
+        }
+
+        .game-info.collapsed > div:not(.score) {
+            display: none;
+        }
+
+        .pause-overlay {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: rgba(0, 0, 0, 0.65);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            color: #ffd700;
+            font-size: 36px;
+            font-weight: bold;
+            text-shadow: 2px 2px 4px rgba(0, 0, 0, 0.8);
+            z-index: 50;
+            pointer-events: none;
+        }
+
+        @media (prefers-reduced-motion: reduce) {
+
+            *,
+            *::before,
+            *::after {
+                animation-duration: 0.01ms !important;
+                animation-iteration-count: 1 !important;
+                transition-duration: 0.01ms !important;
+                scroll-behavior: auto !important;
+            }
+        }
+
+        @media (max-width: 1300px) {
+            #gameCanvas {
+                width: 95vw;
+                height: calc(95vw * 0.5);
+                max-height: 90vh;
+            }
+        }
+
+        @media (max-width: 768px) {
+            .game-info {
+                font-size: 14px;
+                top: 10px;
+                left: 10px;
+            }
+
+            .start-screen,
+            .game-over-screen {
+                padding: 30px 20px;
+                width: 90%;
+                max-width: 300px;
+            }
+
+            .start-screen h1 {
+                font-size: 28px;
+            }
+
+            .game-over-screen h2 {
+                font-size: 24px;
+            }
+
+            button {
+                padding: 12px 24px;
+                font-size: 18px;
+                min-height: 50px;
+            }
+        }
+
+        @keyframes shake {
+
+            0%,
+            100% {
+                transform: translateX(0);
+            }
+
+            25% {
+                transform: translateX(-5px);
+            }
+
+            75% {
+                transform: translateX(5px);
+            }
+        }
+
+        .shake-screen {
+            animation: shake 0.5s ease-in-out;
+        }
+
+        .particle-explosion {
+            position: absolute;
+            pointer-events: none;
+            z-index: 5;
+        }
+
+        @keyframes fadeInOut {
+
+            0%,
+            100% {
+                opacity: 0;
+                transform: translate(-50%, -50%) scale(0.8);
+            }
+
+            50% {
+                opacity: 1;
+                transform: translate(-50%, -50%) scale(1);
+            }
+        }
+
+        .instructions-modal {
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            background: linear-gradient(135deg, #2d1b69, #11998e);
+            color: white;
+            padding: 30px;
+            border-radius: 15px;
+            border: 3px solid #ff4444;
+            box-shadow: 0 0 50px rgba(255, 68, 68, 0.5);
+            z-index: 100;
+            max-width: 600px;
+            max-height: 80%;
+            overflow-y: auto;
+            pointer-events: all;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+        }
+
+        .instructions-modal h2 {
+            text-align: center;
+            margin-bottom: 20px;
+            color: #ffd700;
+            font-size: 28px;
+        }
+
+        .instructions-content {
+            display: flex;
+            flex-direction: row;
+            gap: 20px;
+            width: 100%;
+            max-width: 550px;
+        }
+
+        .instructions-text {
+            font-size: 16px;
+            flex: 1;
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+        }
+
+        .instructions-text p {
+            margin-bottom: 12px;
+            line-height: 1.5;
+        }
+
+        .items-section {
+            flex: 1;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+        }
+
+        .items-section h3 {
+            margin-bottom: 15px;
+            color: #ffd700;
+            font-size: 20px;
+        }
+
+        .items-grid {
+            display: grid;
+            grid-template-columns: repeat(2, 1fr);
+            gap: 15px;
+            width: 100%;
+            justify-items: center;
+        }
+
+        .item {
+            text-align: center;
+        }
+
+        .item img {
+            width: 50px;
+            height: 50px;
+            margin-bottom: 5px;
+            image-rendering: pixelated;
+        }
+
+        .item p {
+            font-size: 14px;
+            margin: 0;
+        }
+
+        .close-btn {
+            position: absolute;
+            top: 10px;
+            right: 10px;
+            background: #ff4444;
+            border: none;
+            color: white;
+            width: 44px;
+            height: 44px;
+            border-radius: 50%;
+            cursor: pointer;
+            font-weight: bold;
+            font-size: 18px;
+            line-height: 1;
+            touch-action: manipulation;
+        }
+
+        .close-btn:focus-visible {
+            outline: 3px solid #ffd700;
+            outline-offset: 2px;
+        }
+
+        @media (max-width: 768px) {
+            .instructions-modal {
+                max-width: 90%;
+                padding: 20px;
+            }
+
+            .instructions-content {
+                flex-direction: column;
+                gap: 15px;
+            }
+
+            .instructions-text {
+                font-size: 14px;
+            }
+
+            .items-section h3 {
+                font-size: 18px;
+            }
+
+            .items-grid {
+                grid-template-columns: repeat(2, 1fr);
+                gap: 10px;
+            }
+
+            .item img {
+                width: 40px;
+                height: 40px;
+            }
+
+            .item p {
+                font-size: 12px;
+            }
+        }
+
+        @media (max-width: 480px) {
+            .instructions-modal {
+                padding: 15px;
+            }
+
+            .instructions-text {
+                font-size: 12px;
+            }
+
+            .instructions-text p {
+                margin-bottom: 10px;
+            }
+
+            .items-section h3 {
+                font-size: 16px;
+            }
+
+            .items-grid {
+                grid-template-columns: 1fr 1fr;
+                gap: 8px;
+            }
+
+            .item img {
+                width: 35px;
+                height: 35px;
+            }
+        }
+
+        @media (max-width: 768px) {
+            .instructions-content {
+                grid-template-columns: 1fr;
+            }
+
+            .items-grid {
+                grid-template-columns: repeat(2, 1fr);
+            }
+        }
+
+        @media (max-width: 480px) {
+            .game-info {
+                font-size: 12px;
+                top: 5px;
+                left: 5px;
+            }
+
+            .game-info>div {
+                margin-bottom: 4px;
+                padding: 3px 6px;
+            }
+        }
+    </style>
+</head>
+
+<body>
+    <div class="top-controls">
+        <button id="toggleHudBtn" class="icon-btn" type="button" aria-label="Hide game info" aria-pressed="false">
+            <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+                stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"></path>
+                <circle cx="12" cy="12" r="3"></circle>
+            </svg>
+        </button>
+        <button id="pauseBtn" class="icon-btn" type="button" aria-label="Pause game" aria-pressed="false">
+            <svg class="pause-icon" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <rect x="6" y="4" width="4" height="16"></rect>
+                <rect x="14" y="4" width="4" height="16"></rect>
+            </svg>
+            <svg class="play-icon" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"
+                style="display:none">
+                <polygon points="5 3 19 12 5 21 5 3"></polygon>
+            </svg>
+        </button>
+        <button id="muteBtn" class="icon-btn" type="button" aria-label="Mute sound" aria-pressed="false">
+            <svg class="mute-icon-on" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"></polygon>
+                <path d="M19.07 4.93a10 10 0 0 1 0 14.14"></path>
+                <path d="M15.54 8.46a5 5 0 0 1 0 7.07"></path>
+            </svg>
+            <svg class="mute-icon-off" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"
+                style="display:none">
+                <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"></polygon>
+                <line x1="22" y1="9" x2="16" y2="15"></line>
+                <line x1="16" y1="9" x2="22" y2="15"></line>
+            </svg>
+        </button>
+    </div>
+    <div class="game-container">
+        <canvas id="gameCanvas" width="1200" height="600"></canvas>
+        <div class="ui-overlay">
+            <div class="game-info">
+                <div class="score">Score: <span id="score">0</span></div>
+                <div class="distance">Distance: <span id="distance">0</span>m</div>
+                <div class="horde-size">Zombies: <span id="hordeSize">1</span></div>
+                <div class="humans-bitten">Humans: <span id="humansBitten">0</span></div>
+            </div>
+            <div class="game-over-screen hidden" id="gameOverScreen">
+                <h2>Game Over!</h2>
+                <p>Final Score: <span id="finalScore">0</span></p>
+                <p>Distance: <span id="finalDistance">0</span>m</p>
+                <p>Zombies Created: <span id="finalHumans">0</span></p>
+                <button id="restartBtn">Play Again</button>
+            </div>
+            <div class="start-screen" id="startScreen">
+                <h1>ZOMBIE RUNNER</h1>
+                <p>Tap to jump and avoid obstacles</p>
+                <p>Bite humans to grow your horde!</p>
+                <button id="startBtn">Start Game</button>
+                <button id="instructionsBtn" style="margin-top: 15px">How to Play</button>
+            </div>
+            <div class="instructions-modal hidden" id="instructionsModal">
+                <button class="close-btn" id="closeInstructions">X</button>
+                <h2>HOW TO PLAY</h2>
+                <div class="instructions-content">
+                    <div class="instructions-text">
+                        <p><strong>Objective:</strong> Control your zombie horde and bite humans to grow your army!</p>
+                        <p><strong>Controls:</strong> Tap/click or press SPACE to jump over obstacles</p>
+                        <p><strong>Scoring:</strong> Earn points by biting humans and destroying obstacles</p>
+                        <p>
+                            <strong>Obstacles:</strong> Jump over holes and bombs. Push cars (4 zombies) or trucks (8
+                            zombies) to
+                            destroy them.
+                        </p>
+                        <p><strong>Power-ups:</strong> Collect items to gain special abilities</p>
+                        <p><strong>Warning:</strong> If all zombies die, the game is over!</p>
+                    </div>
+                    <div class="items-section">
+                        <h3>Power-ups & Items</h3>
+                        <div class="items-grid">
+                            <div class="item">
+                                <img src="https://lqy3lriiybxcejon.public.blob.vercel-storage.com/d410d50e-4166-4027-a14a-bf610478c05b/gift-tVaVrLB3XqfQb1BQfIEsmyW8pckiCt.png?wgXx"
+                                    alt="Gift" />
+                                <p>Gift Box</p>
+                            </div>
+                            <div class="item">
+                                <img src="https://lqy3lriiybxcejon.public.blob.vercel-storage.com/d410d50e-4166-4027-a14a-bf610478c05b/ufo-f8LAWQtPs6qFe8lEb3fgJ1tUuMCdmX.png?deQ7"
+                                    alt="UFO" />
+                                <p>UFO</p>
+                            </div>
+                            <div class="item">
+                                <img src="https://lqy3lriiybxcejon.public.blob.vercel-storage.com/d410d50e-4166-4027-a14a-bf610478c05b/sword-77ggBUJFUAfJUZYuCPkttPDJ4zVvAg.png?j0Kp"
+                                    alt="Sword" />
+                                <p>Sword</p>
+                            </div>
+                            <div class="item">
+                                <img src="https://lqy3lriiybxcejon.public.blob.vercel-storage.com/d410d50e-4166-4027-a14a-bf610478c05b/bomba-T1PvNSCIEbMKROvQMG0ZH3TpEhzr0E.png?Q1Wj"
+                                    alt="Bomb" />
+                                <p>Bomb</p>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // Game constants
+        let jumpKeyPressed = false;
+        let jumpHoldTimer = 0;
+        let jumpCooldown = 0; // Added for debouncing jumps
+        let hasGiantMode = false;
+        let giantTimer = 0;
+        let ufoActive = false;
+        let ufoTimer = 0;
+        let ufoX = 0;
+        let ufoY = 100;
+        const CANVAS_WIDTH = 1200;
+        const CANVAS_HEIGHT = 600;
+        const GROUND_Y = CANVAS_HEIGHT - 50;
+        const GRAVITY = 0.6;
+        const JUMP_FORCE = -16;
+        const GAME_SPEED = 4;
+        let frameCount = 0;
+        let humanSpawnCooldown = 0;
+        let obstacleSpawnCooldown = 0;
+        let spawnPowerUpCooldown = 1200;
+        let powerUpCycle = 0;
+
+        // Audio objects
+        let backgroundMusic = new Audio(
+            "https://lqy3lriiybxcejon.public.blob.vercel-storage.com/d410d50e-4166-4027-a14a-bf610478c05b/hiding-from-zombies%20%281%29-eDwrGU4wpRkO8Ocmh0inzMdDzhWMvl.mp3?DPG3",
+        );
+        let explosionSound = new Audio(
+            "https://lqy3lriiybxcejon.public.blob.vercel-storage.com/d410d50e-4166-4027-a14a-bf610478c05b/explode1-fEC6CwiBo7OG6MvoWxj0ndqCtp8IBq.mp3?b8q4",
+        );
+        let powerUpSound = new Audio(
+            "https://lqy3lriiybxcejon.public.blob.vercel-storage.com/d410d50e-4166-4027-a14a-bf610478c05b/coin-collect-geometry-dash-eBPBlPx9yZ3z8RGyAUBUsSvWm7zAWy.mp3?W8Nx",
+        );
+        let biteSound = new Audio(
+            "https://lqy3lriiybxcejon.public.blob.vercel-storage.com/d410d50e-4166-4027-a14a-bf610478c05b/bite-soundbible-xpyikcnbckzJ3TfmAmvp0gBvtTktor.mp3?MOuq",
+        );
+
+        // Audio settings
+        backgroundMusic.loop = true;
+        backgroundMusic.volume = 0.5;
+        explosionSound.volume = 0.7;
+        powerUpSound.volume = 0.7;
+        biteSound.volume = 0.6;
+
+        // Game state
+        let gameState = "start";
+        let score = 0;
+        let distance = 0;
+        let humansBitten = 0;
+        let gameSpeed = GAME_SPEED;
+        let isMuted = false;
+        let hasSword = false;
+        let swordTimer = 0;
+        const canvas = document.getElementById("gameCanvas");
+        const ctx = canvas.getContext("2d");
+        ctx.imageSmoothingEnabled = false;
+        let zombieHorde = [];
+        let humans = [];
+        let obstacles = [];
+        let powerUps = [];
+        let particles = [];
+        let backgroundOffset = 0;
+        let isJumping = false;
+        let keys = {};
+        let farcadeReady = false;
+
+        // Preload assets
+        const assets = {
+            zombie: [],
+            player: [],
+            backgrounds: [],
+            obstacles: {},
+            powerUps: {},
+            sword: new Image(),
+        };
+
+        function loadAssets() {
+            try {
+                assets.zombie[0] = new Image();
+                assets.zombie[0].src =
+                    "https://lqy3lriiybxcejon.public.blob.vercel-storage.com/d410d50e-4166-4027-a14a-bf610478c05b/zombie_frame1-QAmI9T7TlIioJoOkKvDEyV2U5FYk8W.png?VPw1";
+                assets.zombie[1] = new Image();
+                assets.zombie[1].src =
+                    "https://lqy3lriiybxcejon.public.blob.vercel-storage.com/d410d50e-4166-4027-a14a-bf610478c05b/zombie_frame2-NeEq1GFHucVQS6EGgCLc3GWOHkV3qj.png?rBgC";
+
+                assets.player[0] = new Image();
+                assets.player[0].src =
+                    "https://lqy3lriiybxcejon.public.blob.vercel-storage.com/d410d50e-4166-4027-a14a-bf610478c05b/player_fram1-1eAOp02umkPztOnG2zyrEFzOJssmOV.png?obsa";
+                assets.player[1] = new Image();
+                assets.player[1].src =
+                    "https://lqy3lriiybxcejon.public.blob.vercel-storage.com/d410d50e-4166-4027-a14a-bf610478c05b/player_frame2-EUECdnV5SE0hNI09rXEtSS4Fsckrmx.png?bPnA";
+
+                assets.backgrounds[0] = new Image();
+                assets.backgrounds[0].src =
+                    "https://lqy3lriiybxcejon.public.blob.vercel-storage.com/d410d50e-4166-4027-a14a-bf610478c05b/sky-sHgYUCeUnOGCGTQdlJwmgOhRudBpEw.png?yt2E";
+                assets.backgrounds[1] = new Image();
+                assets.backgrounds[1].src =
+                    "https://lqy3lriiybxcejon.public.blob.vercel-storage.com/d410d50e-4166-4027-a14a-bf610478c05b/orig-9ZOi7dd64mcSnrCNDLBQBQSAsxE0NK.png?gowT";
+                assets.backgrounds[2] = new Image();
+                assets.backgrounds[2].src =
+                    "https://lqy3lriiybxcejon.public.blob.vercel-storage.com/d410d50e-4166-4027-a14a-bf610478c05b/nature-4Lj2FE83AyIwJ0QlFfNNYZbQJLSKeE.png?MFt1";
+                assets.backgrounds[3] = new Image();
+                assets.backgrounds[3].src =
+                    "https://lqy3lriiybxcejon.public.blob.vercel-storage.com/d410d50e-4166-4027-a14a-bf610478c05b/tuong-xQjBY4sR56VEROJmLl3g5UvaGWI516.png?8vnt";
+                assets.backgrounds[4] = new Image();
+                assets.backgrounds[4].src =
+                    "https://lqy3lriiybxcejon.public.blob.vercel-storage.com/d410d50e-4166-4027-a14a-bf610478c05b/beach-U8FGFRmtDjZ5iml4zvyVVp1MQwHBnB.png?IvPH";
+
+                assets.obstacles.car = new Image();
+                assets.obstacles.car.src =
+                    "https://lqy3lriiybxcejon.public.blob.vercel-storage.com/d410d50e-4166-4027-a14a-bf610478c05b/car-Efdt6Aq8qTL4vdsWMgAKed83Ax5Crq.png?hjHI";
+                assets.obstacles.truck = new Image();
+                assets.obstacles.truck.src =
+                    "https://lqy3lriiybxcejon.public.blob.vercel-storage.com/d410d50e-4166-4027-a14a-bf610478c05b/delivery-truck-TLvZdHHWnxsinebKXN2152fKeHjK7V.png?XyTq";
+                assets.obstacles.boom = new Image();
+                assets.obstacles.boom.src =
+                    "https://lqy3lriiybxcejon.public.blob.vercel-storage.com/d410d50e-4166-4027-a14a-bf610478c05b/bomba-T1PvNSCIEbMKROvQMG0ZH3TpEhzr0E.png?Q1Wj";
+
+                assets.powerUps.gift = new Image();
+                assets.powerUps.gift.src =
+                    "https://lqy3lriiybxcejon.public.blob.vercel-storage.com/d410d50e-4166-4027-a14a-bf610478c05b/gift-tVaVrLB3XqfQb1BQfIEsmyW8pckiCt.png?wgXx";
+                assets.powerUps.ufo = new Image();
+                assets.powerUps.ufo.src =
+                    "https://lqy3lriiybxcejon.public.blob.vercel-storage.com/d410d50e-4166-4027-a14a-bf610478c05b/ufo-f8LAWQtPs6qFe8lEb3fgJ1tUuMCdmX.png?deQ7";
+
+                assets.sword.src =
+                    "https://lqy3lriiybxcejon.public.blob.vercel-storage.com/d410d50e-4166-4027-a14a-bf610478c05b/sword-77ggBUJFUAfJUZYuCPkttPDJ4zVvAg.png?j0Kp";
+            } catch (error) {
+                console.error("Asset loading failed:", error);
+            }
+        }
+
+        // Initialize game when DOM is loaded
+        document.addEventListener("DOMContentLoaded", () => {
+            loadAssets();
+            initializeGame();
+            setupEventListeners();
+            gameLoop();
+        });
+
+        // Farcade SDK setup
+        window.addEventListener("load", () => {
+            if (window.FarcadeSDK) {
+                window.FarcadeSDK.singlePlayer.actions.ready();
+                farcadeReady = true;
+                window.FarcadeSDK.on("play_again", () => resetGame());
+                window.FarcadeSDK.on("toggle_mute", (data) => applyMutedState(!!data.isMuted));
+            }
+        });
+
+        // Zombie class
+        class Zombie {
+            constructor(x, y, type = "normal") {
+                this.x = x;
+                this.y = y;
+                this.baseWidth = 64;
+                this.baseHeight = 96;
+                this.width = this.baseWidth;
+                this.height = this.baseHeight;
+                this.velocityX = 0;
+                this.velocityY = 0;
+                this.onGround = false;
+                this.type = type;
+                this.color = this.getZombieColor();
+                this.animationFrame = 0;
+                this.animationSpeed = 0.15;
+                this.isDead = false;
+                this.deathTimer = 0;
+                this.offsetY = 15;
+                this.formationTargetX = x;
+                this.formationSpeed = 0.5;
+            }
+
+            resetPosition() {
+                const leadZombie = zombieHorde.find((z) => !z.isDead);
+                if (leadZombie && leadZombie !== this) {
+                    this.x = leadZombie.x - this.width * 0.4;
+                    this.formationTargetX = this.x;
+                } else {
+                    this.x = Math.max(50, this.x - 20);
+                    this.formationTargetX = this.x;
+                }
+                this.enforceSafeZone();
+                this.velocityX = 0;
+                this.velocityY = 0;
+                this.y = GROUND_Y - this.height + this.offsetY;
+            }
+
+            enforceSafeZone() {
+                const minX = 0;
+                const maxX = CANVAS_WIDTH * 0.8;
+                this.x = Math.max(minX, Math.min(this.x, maxX));
+                this.formationTargetX = Math.max(minX, Math.min(this.formationTargetX, maxX));
+            }
+
+            getZombieColor() {
+                const colors = ["#8B4513", "#696969", "#556B2F", "#8B0000", "#483D8B"];
+                return colors[Math.floor(Math.random() * colors.length)];
+            }
+
+            checkOffScreen() {
+                if (this.x < -50) {
+                    this.resetPosition();
+                    return true;
+                }
+                return false;
+            }
+
+            update() {
+                if (this.isDead) {
+                    this.deathTimer++;
+                    return this.deathTimer <= 60;
+                }
+
+                let previousY = this.y;
+                if (jumpKeyPressed && this.velocityY > 0 && jumpHoldTimer > 0) {
+                    this.velocityY += GRAVITY * 0.25;
+                    jumpHoldTimer--;
+                } else {
+                    this.velocityY += GRAVITY;
+                }
+                this.y += this.velocityY;
+
+                if (!ufoActive) {
+                    if (Math.abs(this.x - this.formationTargetX) > 5) {
+                        const dx = this.formationTargetX - this.x;
+                        this.x += Math.sign(dx) * this.formationSpeed;
+                        this.velocityX = Math.sign(dx) * this.formationSpeed;
+                    } else {
+                        this.velocityX = 0;
+                    }
+                    this.x += this.velocityX;
+                    this.enforceSafeZone();
+
+                    if (this.y > GROUND_Y - this.height + this.offsetY) {
+                        this.y = GROUND_Y - this.height + this.offsetY;
+                        this.velocityY = 0;
+                        this.onGround = true;
+                    } else {
+                        this.onGround = false;
+                        for (let obstacle of obstacles) {
+                            if (["car", "truck"].includes(obstacle.type) && optimizedCollisionCheck(this, obstacle)) {
+                                if (this.velocityY > 0 && previousY + this.height <= obstacle.y) {
+                                    this.y = obstacle.y - this.height;
+                                    this.velocityY = 0;
+                                    this.onGround = true;
+                                    break;
+                                }
+                            }
+                        }
+                    }
+                }
+
+                this.animationFrame += this.animationSpeed;
+                if (this.animationFrame >= 4) this.animationFrame = 0;
+
+                return true;
+            }
+
+            jump() {
+                if (this.onGround && !this.isDead) {
+                    this.velocityY = JUMP_FORCE;
+                    this.onGround = false;
+                    if (farcadeReady && window.FarcadeSDK) {
+                        window.FarcadeSDK.singlePlayer.actions.hapticFeedback();
+                    }
+                }
+            }
+
+            die() {
+                this.isDead = true;
+                this.deathTimer = 0;
+                createParticles(this.x + this.width / 2, this.y + this.height / 2, "#ff4444", 8);
+                document.querySelector(".game-container").classList.add("shake-screen");
+                setTimeout(() => {
+                    document.querySelector(".game-container").classList.remove("shake-screen");
+                }, 500);
+            }
+
+            draw() {
+                ctx.save();
+                if (this.isDead) ctx.globalAlpha = 1 - this.deathTimer / 60;
+                const frame = Math.floor(this.animationFrame) % 2;
+                ctx.drawImage(assets.zombie[frame], this.x, this.y, this.width, this.height);
+                ctx.restore();
+            }
+        }
+
+        // Human class
+        class Human {
+            constructor(x, y) {
+                this.x = x;
+                this.y = y;
+                this.width = 56;
+                this.height = 88;
+                this.velocityX = -gameSpeed * 0.5;
+                this.color = "#FFB6C1";
+                this.isBitten = false;
+                this.animationFrame = 0;
+                this.animationSpeed = 0.1;
+            }
+
+            update() {
+                this.x += this.velocityX;
+                this.animationFrame += this.animationSpeed;
+                if (this.animationFrame >= 4) this.animationFrame = 0;
+                return this.x > -this.width;
+            }
+
+            bite() {
+                if (!this.isBitten) {
+                    this.isBitten = true;
+                    humansBitten++;
+                    if (!isMuted) {
+                        biteSound.play().catch((error) => {
+                            console.error("Failed to play bite sound:", error);
+                        });
+                    }
+                    const leadZombie = zombieHorde
+                        .filter((z) => !z.isDead)
+                        .reduce((prev, curr) => (prev ? (prev.x > curr.x ? prev : curr) : curr), null);
+                    let newZombieX = this.x;
+                    if (leadZombie) newZombieX = leadZombie.x + leadZombie.width * 0.4 + Math.random() * 20;
+                    const newZombie = new Zombie(newZombieX, this.y);
+                    if (hasGiantMode && giantTimer > 0) {
+                        newZombie.width = newZombie.baseWidth * 1.5;
+                        newZombie.height = newZombie.baseHeight * 1.5;
+                        newZombie.isGiant = true;
+                    }
+                    zombieHorde.push(newZombie);
+                    setTimeout(() => reorganizeHorde(), 100);
+                    createParticles(this.x + this.width / 2, this.y + this.height / 2, "#ff6666", 6);
+                    score += 100;
+                    updateUI();
+                    return true;
+                }
+                return false;
+            }
+
+            draw() {
+                if (this.isBitten) return;
+                const frame = Math.floor(this.animationFrame) % 2;
+                ctx.drawImage(assets.player[frame], this.x, this.y, this.width, this.height);
+            }
+        }
+
+        // Obstacle class
+        class Obstacle {
+            constructor(x, y, type) {
+                this.x = x;
+                this.y = y;
+                this.type = type;
+                this.velocityX = -gameSpeed;
+                this.pushed = false;
+                this.boosted = false;
+                this.collidingCount = 0;
+                this.offsetY = 15;
+                switch (type) {
+                    case "car":
+                        this.width = 160;
+                        this.height = 80;
+                        this.pushRequired = 4;
+                        this.y += this.offsetY;
+                        break;
+                    case "truck":
+                        this.width = 240;
+                        this.height = 120;
+                        this.pushRequired = 8;
+                        this.y += 50;
+                        break;
+                    case "hole":
+                        this.width = 70;
+                        this.height = 70;
+                        this.y = GROUND_Y - 20 + this.offsetY;
+                        break;
+                    case "boom":
+                        this.width = 60;
+                        this.height = 60;
+                        this.y = GROUND_Y - 80 + this.offsetY;
+                        break;
+                }
+            }
+
+            update() {
+                this.x += this.velocityX;
+                return this.x > -this.width;
+            }
+
+            draw() {
+                if (this.type === "car") {
+                    ctx.drawImage(assets.obstacles.car, this.x, this.y, this.width, this.height);
+                } else if (this.type === "truck") {
+                    ctx.drawImage(assets.obstacles.truck, this.x, this.y, this.width, this.height);
+                } else if (this.type === "boom") {
+                    ctx.drawImage(assets.obstacles.boom, this.x, this.y, this.width, this.height);
+                } else if (this.type === "hole") {
+                    ctx.fillStyle = "#000";
+                    ctx.fillRect(this.x, this.y, this.width, this.height);
+                    ctx.fillStyle = "#1a1a1a";
+                    ctx.fillRect(this.x + 10, this.y + 10, this.width - 20, this.height - 20);
+                }
+            }
+        }
+
+        // Particle class
+        class Particle {
+            constructor(x, y, color, velocityX, velocityY) {
+                this.x = x;
+                this.y = y;
+                this.color = color;
+                this.velocityX = velocityX;
+                this.velocityY = velocityY;
+                this.life = 60;
+                this.maxLife = 60;
+                this.size = Math.random() * 4 + 2;
+            }
+
+            update() {
+                this.x += this.velocityX;
+                this.y += this.velocityY;
+                this.velocityY += 0.2;
+                this.life--;
+                return this.life > 0;
+            }
+
+            draw() {
+                const alpha = this.life / this.maxLife;
+                ctx.globalAlpha = alpha;
+                ctx.fillStyle = this.color;
+                ctx.beginPath();
+                ctx.arc(this.x, this.y, this.size, 0, Math.PI * 2);
+                ctx.fill();
+                ctx.globalAlpha = 1;
+            }
+        }
+
+        // Power-up class
+        class PowerUp {
+            constructor(x, y, type) {
+                this.x = x;
+                this.y = y;
+                this.width = 40;
+                this.height = 40;
+                this.type = type;
+                this.velocityX = -gameSpeed;
+                this.collected = false;
+                this.animationFrame = 0;
+                this.animationSpeed = 0.2;
+            }
+
+            update() {
+                this.x += this.velocityX;
+                this.animationFrame += this.animationSpeed;
+                if (this.animationFrame >= Math.PI * 2) this.animationFrame = 0;
+                return this.x > -this.width && !this.collected;
+            }
+
+            collect() {
+                if (this.collected) return false;
+                this.collected = true;
+                createParticles(this.x + this.width / 2, this.y + this.height / 2, "#FFD700", 10);
+                if (!isMuted) {
+                    powerUpSound.play().catch((error) => {
+                        console.error("Failed to play power-up sound:", error);
+                    });
+                }
+                switch (this.type) {
+                    case "giant":
+                        hasGiantMode = true;
+                        giantTimer = 420;
+                        for (let zombie of zombieHorde)
+                            if (!zombie.isDead) {
+                                zombie.width = zombie.baseWidth * 1.5;
+                                zombie.height = zombie.baseHeight * 1.5;
+                                zombie.isGiant = true;
+                            }
+                        showNotification("Giant Mode Activated!");
+                        break;
+                    case "sword":
+                        hasSword = true;
+                        swordTimer = 420;
+                        showNotification("Sword Acquired!");
+                        break;
+                    case "ufo":
+                        ufoActive = true;
+                        ufoTimer = 420;
+                        showNotification("UFO Activated! Zombies Abducted!");
+                        for (let human of humans)
+                            if (!human.isBitten) {
+                                const newZombie = new Zombie(human.x, human.y);
+                                if (hasGiantMode && giantTimer > 0) {
+                                    newZombie.width = newZombie.baseWidth * 1.5;
+                                    newZombie.height = newZombie.baseHeight * 1.5;
+                                    newZombie.isGiant = true;
+                                }
+                                zombieHorde.push(newZombie);
+                                humansBitten++;
+                                score += 100;
+                                createParticles(human.x + human.width / 2, human.y + human.height / 2, "#ff6666", 6);
+                                if (!isMuted) {
+                                    biteSound.play().catch((error) => {
+                                        console.error("Failed to play bite sound:", error);
+                                    });
+                                }
+                            }
+                        humans = [];
+                        for (let obstacle of obstacles) obstacle.x = -obstacle.width - 1;
+                        break;
+                }
+                score += 200;
+                updateUI();
+                if (farcadeReady && window.FarcadeSDK) window.FarcadeSDK.singlePlayer.actions.hapticFeedback();
+                return true;
+            }
+
+            draw() {
+                if (this.collected) return;
+                const floatOffset = Math.sin(this.animationFrame) * 3;
+                const currentY = this.y + floatOffset;
+                ctx.shadowColor = "#FFD700";
+                ctx.shadowBlur = 10;
+                const asset = this.type === "ufo" ? assets.powerUps.ufo : assets.powerUps.gift;
+                ctx.drawImage(asset, this.x, currentY, this.width, this.height);
+                ctx.shadowBlur = 0;
+                ctx.shadowColor = "transparent";
+            }
+        }
+
+        // Utility functions
+        function createParticles(x, y, color, count) {
+            for (let i = 0; i < count; i++) {
+                const angle = (Math.PI * 2 * i) / count;
+                const speed = Math.random() * 4 + 2;
+                const velocityX = Math.cos(angle) * speed;
+                const velocityY = Math.sin(angle) * speed - 2;
+                particles.push(new Particle(x, y, color, velocityX, velocityY));
+            }
+            if (particles.length > 200) particles = particles.slice(-150);
+        }
+
+        function checkCollision(rect1, rect2) {
+            return (
+                rect1.x < rect2.x + rect2.width &&
+                rect1.x + rect1.width > rect2.x &&
+                rect1.y < rect2.y + rect2.height &&
+                rect1.y + rect1.height > rect2.y
+            );
+        }
+
+        function optimizedCollisionCheck(obj1, obj2) {
+            const distance = Math.abs(obj1.x - obj2.x);
+            if (distance > obj1.width + obj2.width + 100) return false;
+            return checkCollision(obj1, obj2);
+        }
+
+        function spawnHuman() {
+            humanSpawnCooldown--;
+            if (humanSpawnCooldown <= 0) {
+                const maxHumans = Math.min(3, 1 + Math.floor(distance / 1000));
+                if (humans.length < maxHumans) {
+                    const clusterChance = Math.random();
+                    const clusterSize = clusterChance < 0.3 ? 2 : 1;
+                    for (let i = 0; i < clusterSize; i++) {
+                        const xOffset = i * (60 + Math.random() * 20);
+                        humans.push(new Human(CANVAS_WIDTH + 50 + xOffset, GROUND_Y - 88 + 15));
+                    }
+                    humanSpawnCooldown = 60 + Math.random() * 60 - distance / 200;
+                    humanSpawnCooldown = Math.max(30, humanSpawnCooldown);
+                }
+            }
+        }
+
+        function spawnObstacle() {
+            obstacleSpawnCooldown--;
+            if (obstacleSpawnCooldown <= 0) {
+                if (obstacles.length > 0) {
+                    const lastObstacle = obstacles[obstacles.length - 1];
+                    if (lastObstacle.x > CANVAS_WIDTH - 300) return;
+                }
+                const tooClose =
+                    humans.some((h) => h.x > CANVAS_WIDTH - 400 && h.x < CANVAS_WIDTH + 100) ||
+                    powerUps.some((p) => p.x > CANVAS_WIDTH - 400 && p.x < CANVAS_WIDTH + 100);
+                if (tooClose) return;
+
+                let types, weights;
+                if (distance < 500) {
+                    types = ["hole", "boom", "car"];
+                    weights = [0.4, 0.3, 0.3];
+                } else if (distance < 1500) {
+                    types = ["hole", "boom", "car", "truck"];
+                    weights = [0.35, 0.25, 0.3, 0.1];
+                } else {
+                    types = ["hole", "boom", "car", "truck"];
+                    weights = [0.3, 0.25, 0.25, 0.15];
+                }
+                const randomValue = Math.random();
+                let cumulativeWeight = 0;
+                let selectedType = types[0];
+                for (let i = 0; i < types.length; i++) {
+                    cumulativeWeight += weights[i];
+                    if (randomValue <= cumulativeWeight) {
+                        selectedType = types[i];
+                        break;
+                    }
+                }
+                const xVariation = Math.random() * 50;
+                if (selectedType === "boom") {
+                    const clusterProb = 0.1 + Math.min(distance / 10000, 0.2);
+                    const isCluster = Math.random() < clusterProb;
+                    let clusterSize = 1;
+                    if (isCluster) {
+                        clusterSize = Math.random() < 0.6 ? 2 : 3;
+                    }
+                    for (let j = 0; j < clusterSize; j++) {
+                        const xOffset = j * (60 + Math.random() * 20);
+                        const obsX = CANVAS_WIDTH + 50 + xVariation + xOffset;
+                        const obstacle = new Obstacle(obsX, GROUND_Y - 80, "boom");
+                        obstacles.push(obstacle);
+                    }
+                    obstacleSpawnCooldown = 80 + Math.random() * 40 - distance / 300 + (clusterSize - 1) * 30;
+                } else {
+                    const obstacle = new Obstacle(CANVAS_WIDTH + 50 + xVariation, GROUND_Y - 80, selectedType);
+                    if (selectedType === "truck") obstacle.y = GROUND_Y - 120 + 15;
+                    obstacles.push(obstacle);
+                    obstacleSpawnCooldown = 80 + Math.random() * 40 - distance / 300;
+                }
+                obstacleSpawnCooldown = Math.max(40, obstacleSpawnCooldown);
+            }
+        }
+
+        function spawnPowerUp() {
+            spawnPowerUpCooldown--;
+            if (spawnPowerUpCooldown <= 0) {
+                if (powerUps.length > 0) {
+                    const lastPowerUp = powerUps[powerUps.length - 1];
+                    if (lastPowerUp.x > CANVAS_WIDTH - 400) return;
+                }
+                const tooClose =
+                    humans.some((h) => h.x > CANVAS_WIDTH - 400 && h.x < CANVAS_WIDTH + 100) ||
+                    obstacles.some((o) => o.x > CANVAS_WIDTH - 400 && o.x < CANVAS_WIDTH + 100);
+                if (tooClose) return;
+
+                let selectedType;
+                if (powerUpCycle % 2 === 0) {
+                    selectedType = "ufo";
+                } else {
+                    selectedType = Math.random() < 0.5 ? "giant" : "sword";
+                }
+                powerUpCycle++;
+
+                const xVariation = Math.random() * 50;
+                const powerUp = new PowerUp(CANVAS_WIDTH + 50 + xVariation, GROUND_Y - 50 + 15, selectedType);
+                powerUps.push(powerUp);
+                console.log(`Spawned power-up: ${selectedType} at x=${powerUp.x}`);
+                spawnPowerUpCooldown = 1200 + Math.random() * 120 - 60;
+            }
+        }
+
+        function updateGameSpeed() {
+            gameSpeed = GAME_SPEED + distance / 1000;
+        }
+
+        function updateUI() {
+            document.getElementById("score").textContent = score;
+            document.getElementById("distance").textContent = Math.floor(distance);
+            document.getElementById("hordeSize").textContent = zombieHorde.filter((z) => !z.isDead).length;
+            document.getElementById("humansBitten").textContent = humansBitten;
+            if (gameState === "gameOver") {
+                document.getElementById("finalScore").textContent = score;
+                document.getElementById("finalDistance").textContent = Math.floor(distance);
+                document.getElementById("finalHumans").textContent = humansBitten;
+                document.getElementById("gameOverScreen").classList.remove("hidden");
+            }
+        }
+
+        function drawBackground() {
+            const bgIndex = Math.floor(distance / 1000) % 5;
+            const bg = assets.backgrounds[bgIndex];
+            const offset = backgroundOffset % CANVAS_WIDTH;
+            ctx.drawImage(bg, -offset, 0, CANVAS_WIDTH, CANVAS_HEIGHT);
+            ctx.drawImage(bg, -offset + CANVAS_WIDTH, 0, CANVAS_WIDTH, CANVAS_HEIGHT);
+        }
+
+        function drawRoad() {
+            ctx.fillStyle = "#333";
+            ctx.fillRect(0, GROUND_Y - 10, CANVAS_WIDTH, 60);
+            ctx.strokeStyle = "#fff";
+            ctx.lineWidth = 10;
+            ctx.setLineDash([40, 40]);
+            const dashOffset = backgroundOffset % 80;
+            ctx.beginPath();
+            ctx.moveTo(-dashOffset, GROUND_Y);
+            ctx.lineTo(CANVAS_WIDTH - dashOffset, GROUND_Y);
+            ctx.stroke();
+            ctx.setLineDash([]);
+        }
+
+        function drawCloud(x, y) {
+            ctx.fillStyle = "#fff";
+            ctx.beginPath();
+            ctx.arc(x, y, 20, 0, Math.PI * 2);
+            ctx.arc(x + 25, y, 25, 0, Math.PI * 2);
+            ctx.arc(x + 50, y, 20, 0, Math.PI * 2);
+            ctx.arc(x + 30, y - 15, 15, 0, Math.PI * 2);
+            ctx.fill();
+        }
+
+        function showNotification(text) {
+            const notification = document.createElement("div");
+            notification.textContent = text;
+            notification.style.cssText = `
+          position: absolute;
+          top: 50%;
+          left: 50%;
+          transform: translate(-50%, -50%);
+          background: rgba(0, 0, 0, 0.8);
+          color: white;
+          padding: 20px 40px;
+          border-radius: 10px;
+          font-size: 24px;
+          font-weight: bold;
+          text-shadow: 2px 2px 4px rgba(0,0,0,0.8);
+          z-index: 20;
+          pointer-events: none;
+          border: 2px solid #ffd700;
+          animation: fadeInOut 2s ease-in-out;
+        `;
+            document.querySelector(".ui-overlay").appendChild(notification);
+            setTimeout(() => notification.remove(), 2000);
+        }
+
+        function handleCollisions() {
+            for (let zombie of zombieHorde) {
+                if (zombie.isDead) continue;
+                for (let human of humans) {
+                    if (!human.isBitten && optimizedCollisionCheck(zombie, human)) {
+                        human.bite();
+                        break;
+                    }
+                }
+            }
+
+            for (let i = 0; i < obstacles.length; i++) {
+                let obstacle = obstacles[i];
+                let collidingZombies = [];
+                for (let zombie of zombieHorde) {
+                    if (zombie.isDead) continue;
+                    if (optimizedCollisionCheck(zombie, obstacle)) {
+                        const onTop = zombie.y + zombie.height <= obstacle.y + 20;
+                        if (["hole"].includes(obstacle.type)) {
+                            zombie.die();
+                            continue;
+                        } else if (["car", "truck"].includes(obstacle.type)) {
+                            if (onTop && zombie.velocityY > 0) {
+                                zombie.y = obstacle.y - zombie.height;
+                                zombie.velocityY = 0;
+                                zombie.onGround = true;
+                            } else {
+                                collidingZombies.push(zombie);
+                            }
+                        } else if (obstacle.type === "boom") {
+                            if (zombie.y + zombie.height > GROUND_Y - 20) {
+                                collidingZombies.push(zombie);
+                            }
+                        }
+                    }
+                }
+
+                if (obstacle.type === "boom") {
+                    if (collidingZombies.length > 0) {
+                        const explosionX = obstacle.x + obstacle.width / 2;
+                        const explosionY = obstacle.y + obstacle.height / 2;
+                        if (hasSword && swordTimer > 0) {
+                            createParticles(explosionX, explosionY, "#00ff00", 20);
+                            score += 300;
+                            if (farcadeReady && window.FarcadeSDK) window.FarcadeSDK.singlePlayer.actions.hapticFeedback();
+                            if (!isMuted) {
+                                explosionSound.play().catch((error) => {
+                                    console.error("Failed to play explosion sound:", error);
+                                });
+                            }
+                        } else {
+                            createParticles(explosionX, explosionY, "#ff0000", 50);
+                            collidingZombies[0].die();
+                            if (!isMuted) {
+                                explosionSound.play().catch((error) => {
+                                    console.error("Failed to play explosion sound:", error);
+                                });
+                            }
+                        }
+                        obstacles.splice(i, 1);
+                        i--;
+                    }
+                } else if (["car", "truck"].includes(obstacle.type)) {
+                    obstacle.collidingCount = collidingZombies.length;
+                    const requiredZombies = obstacle.type === "car" ? 4 : 8;
+
+                    if (obstacle.collidingCount >= requiredZombies) {
+                        const explosionX = obstacle.x + obstacle.width / 2;
+                        const explosionY = obstacle.y + obstacle.height / 2;
+                        createParticles(explosionX, explosionY, "#ffff00", 25);
+                        score += obstacle.type === "car" ? 500 : 800;
+                        if (!isMuted) {
+                            explosionSound.play().catch((error) => {
+                                console.error("Failed to play explosion sound:", error);
+                            });
+                        }
+                        obstacles.splice(i, 1);
+                        i--;
+                        document.querySelector(".game-container").classList.add("shake-screen");
+                        setTimeout(() => document.querySelector(".game-container").classList.remove("shake-screen"), 300);
+                        if (farcadeReady && window.FarcadeSDK) window.FarcadeSDK.singlePlayer.actions.hapticFeedback();
+                        continue;
+                    }
+
+                    if ((hasSword && swordTimer > 0) || (hasGiantMode && giantTimer > 0)) {
+                        if (collidingZombies.length > 0) {
+                            const explosionX = obstacle.x + obstacle.width / 2;
+                            const explosionY = obstacle.y + obstacle.height / 2;
+                            createParticles(explosionX, explosionY, "#00ff00", 20);
+                            score += 300;
+                            obstacles.splice(i, 1);
+                            i--;
+                            if (farcadeReady && window.FarcadeSDK) window.FarcadeSDK.singlePlayer.actions.hapticFeedback();
+                        }
+                    } else if (collidingZombies.length > 0) {
+                        for (let z of collidingZombies) {
+                            z.x -= 20;
+                            z.velocityX = -5;
+                            createParticles(z.x + z.width / 2, z.y + z.height / 2, "#FF0000", 15);
+                            z.enforceSafeZone();
+                        }
+                        setTimeout(() => reorganizeHorde(), 100);
+                    }
+                }
+            }
+
+            for (let zombie of zombieHorde) zombie.checkOffScreen();
+        }
+
+        function handlePowerUpCollisions() {
+            for (let i = powerUps.length - 1; i >= 0; i--) {
+                const powerUp = powerUps[i];
+                if (powerUp.collected) continue;
+                for (let zombie of zombieHorde) {
+                    if (zombie.isDead) continue;
+                    if (optimizedCollisionCheck(zombie, powerUp)) {
+                        powerUp.collect();
+                        powerUps.splice(i, 1);
+                        break;
+                    }
+                }
+            }
+        }
+
+        function drawVehicleCounter(obstacle) {
+            const collidingCount = obstacle.collidingCount || 0;
+            const required = obstacle.type === "car" ? 4 : 8;
+
+            ctx.fillStyle = "rgba(0, 0, 0, 0.7)";
+            ctx.fillRect(obstacle.x - 10, obstacle.y - 25, 60, 20);
+
+            if (collidingCount >= required) {
+                const flashIntensity = Math.sin(Date.now() * 0.01) * 0.5 + 0.5;
+                ctx.strokeStyle = `rgba(0, 255, 0, ${flashIntensity})`;
+                ctx.lineWidth = 4;
+                ctx.shadowColor = "#00ff00";
+                ctx.shadowBlur = 15;
+            } else if (collidingCount >= required / 2) {
+                ctx.strokeStyle = "#ffff00";
+                ctx.lineWidth = 2;
+                ctx.shadowBlur = 0;
+            } else {
+                ctx.strokeStyle = "#ff0000";
+                ctx.lineWidth = 2;
+                ctx.shadowBlur = 0;
+            }
+
+            ctx.strokeRect(obstacle.x - 10, obstacle.y - 25, 60, 20);
+            ctx.shadowBlur = 0;
+
+            if (collidingCount >= required) {
+                ctx.fillStyle = "#00ff00";
+                ctx.font = "bold 16px Courier New";
+                ctx.textAlign = "center";
+                ctx.fillText("READY!", obstacle.x + 20, obstacle.y - 30);
+            } else {
+                ctx.fillStyle = "#ffffff";
+                ctx.font = "16px Courier New";
+            }
+
+            ctx.textAlign = "center";
+            ctx.fillText(`${collidingCount}/${required}`, obstacle.x + 20, obstacle.y - 10);
+            ctx.textAlign = "left";
+        }
+
+        function reorganizeHorde() {
+            const aliveZombies = zombieHorde.filter((z) => !z.isDead);
+            if (aliveZombies.length <= 1) return;
+            aliveZombies.sort((a, b) => b.x - a.x);
+            const minDistance = aliveZombies[0].width * 0.6;
+            for (let i = 1; i < aliveZombies.length; i++) {
+                const current = aliveZombies[i];
+                const previous = aliveZombies[i - 1];
+                const idealX = previous.x - minDistance - Math.random() * 10;
+                current.formationTargetX = idealX;
+                if (current.x > idealX) current.x = idealX;
+            }
+            if (aliveZombies.length > 0) aliveZombies[0].formationTargetX = aliveZombies[0].x;
+        }
+
+        function initializeGame() {
+            zombieHorde = [new Zombie(100, GROUND_Y - 96)];
+            humans = [];
+            obstacles = [];
+            particles = [];
+            powerUps = [];
+            score = 0;
+            distance = 0;
+            humansBitten = 0;
+            gameSpeed = GAME_SPEED;
+            backgroundOffset = 0;
+            hasSword = false;
+            swordTimer = 0;
+            frameCount = 0;
+            ufoActive = false;
+            ufoTimer = 0;
+            ufoX = 0;
+            humanSpawnCooldown = 60;
+            obstacleSpawnCooldown = 80;
+            spawnPowerUpCooldown = 1200;
+            powerUpCycle = 0;
+            jumpCooldown = 0; // Reset jump cooldown
+            updateUI();
+        }
+
+        function resetGame() {
+            gameState = "playing";
+            initializeGame();
+            document.getElementById("startScreen").classList.add("hidden");
+            document.getElementById("gameOverScreen").classList.add("hidden");
+            if (!isMuted) {
+                backgroundMusic.play().catch((error) => {
+                    console.error("Failed to play background music:", error);
+                });
+            }
+        }
+
+        function gameOver() {
+            gameState = "gameOver";
+            if (farcadeReady && window.FarcadeSDK) {
+                window.FarcadeSDK.singlePlayer.actions.gameOver({ score });
+            }
+            backgroundMusic.pause();
+            backgroundMusic.currentTime = 0;
+        }
+
+        function setupEventListeners() {
+            document.getElementById("startBtn").addEventListener("click", resetGame);
+            document.getElementById("restartBtn").addEventListener("click", resetGame);
+            document
+                .getElementById("instructionsBtn")
+                .addEventListener("click", () => document.getElementById("instructionsModal").classList.remove("hidden"));
+            document
+                .getElementById("closeInstructions")
+                .addEventListener("click", () => document.getElementById("instructionsModal").classList.add("hidden"));
+            document.getElementById("instructionsModal").addEventListener("click", (e) => {
+                if (e.target === document.getElementById("instructionsModal"))
+                    document.getElementById("instructionsModal").classList.add("hidden");
+            });
+
+            document.addEventListener("keydown", (e) => {
+                keys[e.code] = true;
+                if ((e.code === "Space" || e.code === "ArrowUp") && !jumpKeyPressed && jumpCooldown <= 0) {
+                    e.preventDefault();
+                    jump();
+                    jumpKeyPressed = true;
+                    jumpHoldTimer = 30;
+                }
+            });
+            document.addEventListener("keyup", (e) => {
+                keys[e.code] = false;
+                if (e.code === "Space" || e.code === "ArrowUp") {
+                    jumpKeyPressed = false;
+                    jumpHoldTimer = 0;
+                }
+            });
+
+            const gameContainer = document.querySelector(".game-container");
+
+            gameContainer.addEventListener("click", (e) => {
+                if (
+                    e.target.closest("button") ||
+                    e.target.closest(".instructions-modal") ||
+                    e.target.closest(".start-screen") ||
+                    e.target.closest(".game-over-screen")
+                ) {
+                    return;
+                }
+                e.preventDefault();
+                if (gameState === "playing" && jumpCooldown <= 0) {
+                    jump();
+                }
+            });
+
+            gameContainer.addEventListener(
+                "touchstart",
+                (e) => {
+                    if (
+                        e.target.closest("button") ||
+                        e.target.closest(".instructions-modal") ||
+                        e.target.closest(".start-screen") ||
+                        e.target.closest(".game-over-screen")
+                    ) {
+                        return;
+                    }
+                    e.preventDefault();
+                    if (gameState === "playing" && jumpCooldown <= 0) {
+                        jumpKeyPressed = true;
+                        jumpHoldTimer = 30;
+                        jump();
+                    }
+                },
+                { passive: false },
+            );
+
+            gameContainer.addEventListener(
+                "touchend",
+                (e) => {
+                    if (
+                        e.target.closest("button") ||
+                        e.target.closest(".instructions-modal") ||
+                        e.target.closest(".start-screen") ||
+                        e.target.closest(".game-over-screen")
+                    ) {
+                        return;
+                    }
+                    e.preventDefault();
+                    jumpKeyPressed = false;
+                    jumpHoldTimer = 0;
+                },
+                { passive: false },
+            );
+        }
+
+        function jump() {
+            if (gameState === "playing" && jumpCooldown <= 0) {
+                const aliveZombies = zombieHorde.filter((z) => !z.isDead);
+                if (aliveZombies.length > 0) {
+                    const leadZombie = aliveZombies.reduce((prev, curr) => (prev.x > curr.x ? prev : curr));
+                    if (leadZombie.onGround) {
+                        for (let zombie of zombieHorde) zombie.jump();
+                        jumpCooldown = 6; // ~100ms at 60 FPS
+                    }
+                }
+                if (jumpHoldTimer === 0) jumpHoldTimer = 30;
+            }
+        }
+
+        function updateWithPowerUps() {
+            frameCount++;
+            if (jumpCooldown > 0) jumpCooldown--; // Update jump cooldown
+            if (gameState !== "playing") return;
+            distance += gameSpeed * 0.1;
+            score += Math.floor(gameSpeed * 0.1);
+            updateGameSpeed();
+            backgroundOffset += gameSpeed;
+            zombieHorde = zombieHorde.filter((zombie) => zombie.update());
+            if (hasSword) {
+                swordTimer--;
+                if (swordTimer <= 0) hasSword = false;
+            }
+            if (hasGiantMode) {
+                giantTimer--;
+                if (giantTimer <= 0) {
+                    hasGiantMode = false;
+                    for (let zombie of zombieHorde)
+                        if (!zombie.isDead && zombie.isGiant) {
+                            zombie.width = zombie.baseWidth;
+                            zombie.height = zombie.baseHeight;
+                            zombie.isGiant = false;
+                        }
+                }
+            }
+            if (ufoActive) {
+                if (ufoTimer === 420) ufoX = CANVAS_WIDTH;
+                ufoTimer--;
+                const ufoSpeed = 3;
+                ufoX = Math.max(0, CANVAS_WIDTH - (420 - ufoTimer) * ufoSpeed);
+                const ufoWidth = 200;
+                const ufoHeight = 100;
+                const aliveZombies = zombieHorde.filter((z) => !z.isDead);
+                if (aliveZombies.length > 0) {
+                    const spacing = ufoWidth / (aliveZombies.length + 1);
+                    aliveZombies.sort((a, b) => a.x - b.x);
+                    for (let i = 0; i < aliveZombies.length; i++) {
+                        const zombie = aliveZombies[i];
+                        const targetX = ufoX + (i + 1) * spacing - ufoWidth / 2;
+                        zombie.x = targetX;
+                        zombie.formationTargetX = targetX;
+                        zombie.y += zombie.velocityY;
+                        if (zombie.y > ufoY - zombie.height + 20) {
+                            zombie.y = ufoY - zombie.height + 20;
+                            zombie.velocityY = 0;
+                            zombie.onGround = true;
+                        } else {
+                            zombie.onGround = false;
+                        }
+                    }
+                }
+                for (let i = obstacles.length - 1; i >= 0; i--) {
+                    const obstacle = obstacles[i];
+                    if (ufoX + ufoWidth > obstacle.x && ufoX < obstacle.x + obstacle.width) {
+                        if (["car", "truck", "boom"].includes(obstacle.type)) {
+                            createParticles(obstacle.x + obstacle.width / 2, obstacle.y + obstacle.height / 2, "#00ff00", 15);
+                            score += 200;
+                            obstacles.splice(i, 1);
+                        }
+                    }
+                }
+                for (let i = humans.length - 1; i >= 0; i--) {
+                    const human = humans[i];
+                    if (ufoX + ufoWidth > human.x && ufoX < human.x + human.width && !human.isBitten) {
+                        const newZombie = new Zombie(human.x, human.y);
+                        if (hasGiantMode && giantTimer > 0) {
+                            newZombie.width = newZombie.baseWidth * 1.5;
+                            newZombie.height = newZombie.baseHeight * 1.5;
+                            newZombie.isGiant = true;
+                        }
+                        zombieHorde.push(newZombie);
+                        humansBitten++;
+                        score += 100;
+                        createParticles(human.x + human.width / 2, human.y + human.height / 2, "#ff6666", 6);
+                        if (!isMuted) {
+                            biteSound.play().catch((error) => {
+                                console.error("Failed to play bite sound:", error);
+                            });
+                        }
+                        humans.splice(i, 1);
+                    }
+                }
+                if (ufoTimer <= 0) {
+                    ufoActive = false;
+                    for (let zombie of zombieHorde) {
+                        if (!zombie.isDead) {
+                            let safeX = Math.max(100, Math.min(zombie.x, CANVAS_WIDTH * 0.3));
+                            zombie.x = safeX;
+                            zombie.formationTargetX = safeX;
+                            zombie.y = GROUND_Y - zombie.height + zombie.offsetY;
+                            zombie.velocityY = 0;
+                            zombie.onGround = true;
+                        }
+                    }
+                    setTimeout(() => reorganizeHorde(), 200);
+                    ufoTimer = 0;
+                }
+            }
+            if (frameCount % 60 === 0 && zombieHorde.filter((z) => !z.isDead).length > 1) reorganizeHorde();
+            const aliveZombies = zombieHorde.filter((zombie) => !zombie.isDead);
+            if (aliveZombies.length === 0) {
+                gameOver();
+                return;
+            }
+            humans = humans.filter((human) => human.update());
+            obstacles = obstacles.filter((obstacle) => obstacle.update());
+            powerUps = powerUps.filter((powerUp) => powerUp.update());
+            particles = particles.filter((particle) => particle.update());
+            spawnHuman();
+            spawnObstacle();
+            spawnPowerUp();
+            handleCollisions();
+            handlePowerUpCollisions();
+            updateUI();
+        }
+
+        function drawWithPowerUps() {
+            ctx.clearRect(0, 0, CANVAS_WIDTH, CANVAS_HEIGHT);
+            drawBackground();
+            drawRoad();
+            if (ufoActive) {
+                ctx.drawImage(assets.powerUps.ufo, ufoX, ufoY, 200, 100);
+                ctx.fillStyle = "rgba(0, 255, 255, 0.3)";
+                ctx.fillRect(ufoX + 50, ufoY + 100, 100, CANVAS_HEIGHT - ufoY - 100);
+            }
+            for (let human of humans) human.draw();
+            for (let obstacle of obstacles) {
+                obstacle.draw();
+                if (["car", "truck"].includes(obstacle.type)) drawVehicleCounter(obstacle);
+            }
+            for (let powerUp of powerUps) {
+                if (!powerUp.collected) powerUp.draw();
+            }
+            for (let zombie of zombieHorde) zombie.draw();
+            if (hasSword && swordTimer > 0) {
+                const aliveZombies = zombieHorde.filter((z) => !z.isDead);
+                if (aliveZombies.length > 0) {
+                    const leadZombie = aliveZombies.reduce((prev, curr) => (prev.x > curr.x ? prev : curr));
+                    const swordWidth = 60;
+                    const swordHeight = 30;
+                    const swordX = leadZombie.x + leadZombie.width;
+                    const swordY = leadZombie.y + (leadZombie.height - swordHeight) / 2;
+                    ctx.drawImage(assets.sword, swordX, swordY, swordWidth, swordHeight);
+                }
+            }
+            for (let particle of particles) particle.draw();
+            if (zombieHorde.length > 1) drawHordeFormation();
+        }
+
+        function drawHordeFormation() {
+            const aliveZombies = zombieHorde.filter((zombie) => !zombie.isDead);
+            if (aliveZombies.length <= 1) return;
+            ctx.strokeStyle = "rgba(255, 68, 68, 0.3)";
+            ctx.lineWidth = 2;
+            ctx.setLineDash([5, 5]);
+            for (let i = 0; i < aliveZombies.length - 1; i++) {
+                const zombie1 = aliveZombies[i];
+                const zombie2 = aliveZombies[i + 1];
+                ctx.beginPath();
+                ctx.moveTo(zombie1.x + zombie1.width / 2, zombie1.y + zombie1.height / 2);
+                ctx.lineTo(zombie2.x + zombie2.width / 2, zombie2.y + zombie2.height / 2);
+                ctx.stroke();
+            }
+            ctx.setLineDash([]);
+        }
+
+        const originalUpdate = updateWithPowerUps;
+        const originalDraw = drawWithPowerUps;
+        update = updateWithPowerUps;
+        draw = drawWithPowerUps;
+
+        function update() {
+            updateWithPowerUps();
+        }
+
+        function draw() {
+            drawWithPowerUps();
+        }
+
+        let isPaused = false;
+
+        function gameLoop() {
+            if (!isPaused) update();
+            draw();
+            requestAnimationFrame(gameLoop);
+        }
+
+        function applyMutedState(muted) {
+            isMuted = muted;
+            const btn = document.getElementById("muteBtn");
+            if (btn) {
+                btn.setAttribute("aria-pressed", String(muted));
+                btn.setAttribute("aria-label", muted ? "Unmute sound" : "Mute sound");
+                btn.querySelector(".mute-icon-on").style.display = muted ? "none" : "";
+                btn.querySelector(".mute-icon-off").style.display = muted ? "" : "none";
+            }
+            if (muted) {
+                backgroundMusic.pause();
+            } else if (gameState === "playing") {
+                backgroundMusic.play().catch(() => { });
+            }
+        }
+
+        function applyPausedState(paused) {
+            isPaused = paused;
+            const btn = document.getElementById("pauseBtn");
+            if (btn) {
+                btn.setAttribute("aria-pressed", String(paused));
+                btn.setAttribute("aria-label", paused ? "Resume game" : "Pause game");
+                btn.querySelector(".pause-icon").style.display = paused ? "none" : "";
+                btn.querySelector(".play-icon").style.display = paused ? "" : "none";
+            }
+            const overlay = document.getElementById("pauseOverlay");
+            if (paused && !overlay) {
+                const o = document.createElement("div");
+                o.id = "pauseOverlay";
+                o.className = "pause-overlay";
+                o.textContent = "PAUSED";
+                document.querySelector(".ui-overlay").appendChild(o);
+            } else if (!paused && overlay) {
+                overlay.remove();
+            }
+            if (paused) backgroundMusic.pause();
+            else if (!isMuted && gameState === "playing") backgroundMusic.play().catch(() => { });
+        }
+
+        document.addEventListener("DOMContentLoaded", () => {
+            const muteBtn = document.getElementById("muteBtn");
+            if (muteBtn) muteBtn.addEventListener("click", () => applyMutedState(!isMuted));
+
+            const pauseBtn = document.getElementById("pauseBtn");
+            if (pauseBtn) pauseBtn.addEventListener("click", () => {
+                if (gameState !== "playing") return;
+                applyPausedState(!isPaused);
+            });
+
+            const hudBtn = document.getElementById("toggleHudBtn");
+            if (hudBtn) hudBtn.addEventListener("click", () => {
+                const info = document.querySelector(".game-info");
+                if (!info) return;
+                const collapsed = info.classList.toggle("collapsed");
+                hudBtn.setAttribute("aria-pressed", String(collapsed));
+                hudBtn.setAttribute("aria-label", collapsed ? "Show game info" : "Hide game info");
+            });
+        });
+    </script>
+</body>
+
+</html>
